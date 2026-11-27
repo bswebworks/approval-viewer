@@ -1,0 +1,7 @@
+approval-viewer { display: block; }
+approval-viewer .av-msg { padding: 40px 16px; text-align: center; color: #666; }
+approval-viewer .av-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 12px; border-bottom: 1px solid #ddd; margin-bottom: 16px; }
+approval-viewer .av-ref { font-weight: 700; }
+approval-viewer .av-src { margin-left: auto; font-size: .8125rem; color: #666; }
+approval-viewer .render-page.av-page { max-width: none; padding: 0; }
+approval-viewer .av-actions { margin-top: 20px; padding-top: 16px; border-top: 1px solid #ddd; }

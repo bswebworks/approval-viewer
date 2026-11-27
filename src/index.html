@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Approval viewer demo</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/boosted@5.3/dist/css/boosted.min.css">
+  <style>
+    body { background: #f6f6f6; }
+    .demo-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+    #requests button { text-align: left; }
+  </style>
+</head>
+<body>
+  <nav class="navbar bg-dark" data-bs-theme="dark"><div class="container-xxl"><span class="navbar-brand">&lt;approval-viewer&gt; demo</span></div></nav>
+  <main class="container-xxl py-4">
+    <p class="text-muted">This page only tries the web component. The apps include it with one script tag; see README.md.
+      The key is kept in this browser only.</p>
+    <form id="cfg" class="card card-body demo-form mb-3">
+      <div><label class="form-label" for="apiBase">API base</label><input id="apiBase" class="form-control" value="http://localhost:8000/api/"></div>
+      <div><label class="form-label" for="app">Application</label>
+        <select id="app" class="form-select"><option value="ams">Absence Management (ams)</option><option value="eem">Expense Management (eem)</option></select></div>
+      <div><label class="form-label" for="appKey">App key (X-App-Key)</label><input id="appKey" class="form-control" type="password" autocomplete="off"></div>
+      <div><label class="form-label" for="actorId">Looking as (person id)</label><input id="actorId" class="form-control" placeholder="e.g. M201"></div>
+      <div><button class="btn btn-primary" type="submit">List requests</button></div>
+    </form>
+    <div class="row g-4">
+      <div class="col-lg-4"><div class="card"><div class="card-header"><h2 class="h6 mb-0">Requests</h2></div>
+        <div id="requests" class="list-group list-group-flush"><span class="list-group-item text-muted">Enter the key, then List requests.</span></div></div></div>
+      <div class="col-lg-8"><div class="card card-body" id="slot"><p class="text-muted mb-0">Pick a request.</p></div>
+        <pre id="log" class="small text-muted mt-2"></pre></div>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const store = { get(k) { try { return localStorage.getItem('av.' + k) ?? ''; } catch { return ''; } }, set(k, v) { try { localStorage.setItem('av.' + k, v); } catch {} } };
+    for (const k of ['apiBase', 'app', 'appKey', 'actorId']) { if (store.get(k)) $(k).value = store.get(k); }
+    const log = m => { $('log').textContent = m + '\n' + $('log').textContent; };
+
+    $('cfg').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      for (const k of ['apiBase', 'app', 'appKey', 'actorId']) store.set(k, $(k).value.trim());
+      const base = $('apiBase').value.trim().replace(/\/?$/, '/');
+      const box = $('requests'); box.innerHTML = '<span class="list-group-item text-muted">Loading…</span>';
+      try {
+        const r = await fetch(base + 'apps/' + $('app').value + '/requests/', { headers: { 'X-App-Key': $('appKey').value.trim() } });
+        if (!r.ok) throw new Error('API answered ' + r.status);
+        const list = await r.json();
+        box.innerHTML = list.length ? '' : '<span class="list-group-item text-muted">No requests yet.</span>';
+        for (const q of list) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'list-group-item list-group-item-action';
+          b.innerHTML = '<strong></strong><br><small class="text-muted"></small>';
+          b.querySelector('strong').textContent = q.reference + ' · ' + q.status_label;
+          b.querySelector('small').textContent = q.title + ' - ' + q.employee.name + ' → ' + q.manager.name;
+          b.onclick = () => open(q.reference);
+          box.appendChild(b);
+        }
+      } catch (e) { box.innerHTML = ''; const s = document.createElement('span'); s.className = 'list-group-item text-danger'; s.textContent = e.message; box.appendChild(s); }
+    });
+
+    function open(reference) {
+      const v = document.createElement('approval-viewer');
+      v.setAttribute('app', $('app').value);
+      v.setAttribute('reference', reference);
+      v.setAttribute('api-base', $('apiBase').value.trim());
+      v.setAttribute('app-key', $('appKey').value.trim());
+      v.setAttribute('actor-id', $('actorId').value.trim());
+      v.setAttribute('actor-name', $('actorId').value.trim());
+      v.addEventListener('loaded', e => log('loaded ' + e.detail.request.reference + (e.detail.template ? ' with template "' + e.detail.template.name + '"' : ' (standard view)')));
+      v.addEventListener('decided', e => log('decided: ' + e.detail.action + ' -> ' + e.detail.request.status));
+      v.addEventListener('failed', e => log('failed: ' + e.detail.message));
+      $('slot').replaceChildren(v);
+    }
+  </script>
+</body>
+</html>
