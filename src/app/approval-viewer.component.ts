@@ -6,6 +6,7 @@ import { ActionRuntime } from './render/actions.service';
 import { setSharedIcons } from './render/icons';
 import { BuilderElement, collectCss, expandRepeats, withRepeatIndex } from './render/model';
 import { RenderNodeComponent } from './render/render-node.component';
+import { ShortCardComponent } from './render/short-card.component';
 import { ApprovalRequest, PublishedTemplate, ViewerApi } from './viewer-api';
 
 /**
@@ -22,15 +23,49 @@ import { ApprovalRequest, PublishedTemplate, ViewerApi } from './viewer-api';
  * - actor-id = the request's manager and it is pending -> Approve / Reject bar (comment needed to reject);
  *   actor-id = the employee -> Cancel. Set hide-actions to show the request read-only.
  * Events (CustomEvent.detail): loaded {request, template}, decided {request, action}, failed {message}.
+ *
+ * mode="card": only the template's SHORT CARD for the request (or a default card when the type has no template /
+ * no card) - for lists. Pass the request object as the `request` property to skip fetching it.
  */
+/** card mode: one template lookup per application + type for 30 s, however many cards a list shows */
+const templateCache = new Map<string, { at: number; value: Promise<PublishedTemplate | null> }>();
+function cachedTemplate(api: ViewerApi, scope: string, type: string): Promise<PublishedTemplate | null> {
+  const key = scope + '|' + type, hit = templateCache.get(key);
+  if (hit && Date.now() - hit.at < 30_000) return hit.value;
+  const value = api.template(type);
+  value.catch(() => templateCache.delete(key));
+  templateCache.set(key, { at: Date.now(), value });
+  return value;
+}
+
 @Component({
   selector: 'av-approval-viewer',
   standalone: true,
-  imports: [DatePipe, RenderNodeComponent],
+  imports: [DatePipe, RenderNodeComponent, ShortCardComponent],
   providers: [ActionRuntime],               // own popups / toggles per viewer
   encapsulation: ViewEncapsulation.None,     // the template's Boosted classes + the renderer's rules must reach the rendered nodes
   styleUrls: ['./render/render.css', './approval-viewer.component.css'],
   template: `
+  @if (mode === 'card') {
+    <div class="av-card">
+      @if (loading()) { <div class="av-card-msg" role="status">Loading…</div> }
+      @else if (error()) { <div class="av-card-msg text-danger">{{ error() }}</div> }
+      @else if (req()) {
+        @if (req(); as r) {
+          @if (hasCard()) {
+            <app-short-card [config]="tpl()!.card" [data]="scope()" [interactive]="false" />
+          } @else {
+            <div class="av-dcard">
+              <div class="av-dc-head"><span class="av-dc-type">{{ r.type_name }}</span><span class="badge" [class]="badge[r.status]">{{ r.status_label }}</span></div>
+              <div class="av-dc-title">{{ r.title }}</div>
+              <div class="av-dc-meta">{{ r.employee.name }} · {{ r.employee.department }}</div>
+              <div class="av-dc-meta">{{ r.reference }} · {{ r.submitted_on || (r.created_at | date: 'd MMM y, HH:mm') }}</div>
+            </div>
+          }
+        }
+      }
+    </div>
+  } @else {
   <div class="av">
     @if (loading()) {
       <div class="av-msg" role="status">Loading {{ reference }}…</div>
@@ -93,7 +128,8 @@ import { ApprovalRequest, PublishedTemplate, ViewerApi } from './viewer-api';
       }
       }
     }
-  </div>`,
+  </div>
+  }`,
 })
 export class ApprovalViewerComponent implements OnChanges, OnDestroy {
   /** application code: ams | eem */
@@ -109,6 +145,10 @@ export class ApprovalViewerComponent implements OnChanges, OnDestroy {
   @Input() actorName = '';
   /** any value except "false" hides the Approve / Reject / Cancel bar */
   @Input() hideActions: string | boolean | null = null;
+  /** full (default): the whole request with its template · card: only its short card, for lists */
+  @Input() mode: 'full' | 'card' | string = 'full';
+  /** optional: the request object itself (property, not attribute) - then it isn't fetched again */
+  @Input() request: ApprovalRequest | null = null;
 
   @Output() loaded = new EventEmitter<{ request: ApprovalRequest; template: PublishedTemplate | null }>();
   @Output() decided = new EventEmitter<{ request: ApprovalRequest; action: string }>();
@@ -130,11 +170,13 @@ export class ApprovalViewerComponent implements OnChanges, OnDestroy {
   badge: Record<string, string> = { pending: 'text-bg-warning', approved: 'text-bg-success', rejected: 'text-bg-danger', cancelled: 'text-bg-secondary' };
 
   /** the template's data = its sample data, overridden by the live request */
-  private scope = computed<Record<string, any>>(() => ({ ...(this.tpl()?.sample_data ?? {}), ...(this.req() ?? {}) }));
+  scope = computed<Record<string, any>>(() => ({ ...(this.tpl()?.sample_data ?? {}), ...(this.req() ?? {}) }));
   nodes = computed(() => withRepeatIndex(expandRepeats((this.tpl()?.page ?? []) as BuilderElement[], this.scope())));
   private actionsOn = () => this.hideActions === null || this.hideActions === undefined || this.hideActions === false || this.hideActions === 'false';
   canDecide = computed(() => { const r = this.req(); return this.actionsOn() && !!r && r.status === 'pending' && !!this.actorId && r.manager.id === this.actorId; });
   canCancel = computed(() => { const r = this.req(); return this.actionsOn() && !!r && r.status === 'pending' && !!this.actorId && r.employee.id === this.actorId; });
+
+  hasCard = computed(() => { const c = this.tpl()?.card; return !!c && (!!c.fields?.length || !!c.layout?.length); });
 
   fields = computed(() => Object.entries(this.req()?.data ?? {})
     .filter(([, v]) => v !== '' && v !== null && v !== undefined && v !== false)
@@ -151,7 +193,8 @@ export class ApprovalViewerComponent implements OnChanges, OnDestroy {
   private api() { return new ViewerApi(this.apiBase, this.appKey, this.app); }
 
   async load() {
-    if (!this.app || !this.reference || !this.appKey) {
+    const given = this.request && (!this.reference || this.request.reference === this.reference) ? this.request : null;
+    if (!this.app || !this.appKey || !(this.reference || given)) {
       this.loading.set(false);
       this.error.set('approval-viewer needs the attributes app, reference and app-key.');
       return;
@@ -159,8 +202,9 @@ export class ApprovalViewerComponent implements OnChanges, OnDestroy {
     this.loading.set(true); this.error.set(''); this.actionError.set('');
     try {
       const api = this.api();
-      const r = await api.request(this.reference);
-      const t = await api.template(r.request_type);
+      const r = given ?? await api.request(this.reference);
+      // cards in a list share one template lookup per type; the full view always asks for the newest
+      const t = this.mode === 'card' ? await cachedTemplate(api, this.apiBase + '|' + this.app, r.request_type) : await api.template(r.request_type);
       if (t?.theme) setSharedIcons(t.theme.icons ?? null);
       this.rt.scope = this.host.nativeElement;
       this.rt.root.set((t?.page ?? []) as BuilderElement[]); this.rt.reset();

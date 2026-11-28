@@ -30,12 +30,19 @@ A micro-frontend: the **`<approval-viewer>` web component** (Angular 17 Element)
 | `app-key` | the application's key (`AMS_API_KEY` / `EEM_API_KEY`) |
 | `actor-id`, `actor-name` | who is looking |
 | `hide-actions` | any value except `false` hides the action bar |
+| `mode` | `full` (default) - the whole request · `card` - only the template's **short card** for the request (or a default card when the type has no template / no card), for lists |
+| `request` (property) | the request object, when the host already has it - then it isn't fetched again (handy for lists of cards) |
 
 | Event (`CustomEvent.detail`) | When |
 |---|---|
 | `loaded` `{request, template}` | after loading (`template` is `null` for the standard view) |
 | `decided` `{request, action}` | after approve / reject / cancel |
 | `failed` `{message}` | the request could not be loaded |
+
+### Lists of short cards
+The apps' **Approvals** page shows the waiting requests as short cards on the left (`mode="card"`) and the selected one in full on the right.
+The card is the **Card** view of the same template in the editor, so designers control both the list and the detail.
+In card mode, the template lookup is shared by all cards of the same type for 30 seconds.
 
 ## Run it
 ```bash
@@ -49,7 +56,7 @@ npm run build      # dist/approval-viewer/browser/main.js (+ chunks), no hashes 
   Angular host apps already load zone.js, and the element reuses it. On a plain HTML page it loads its own.
 
 ## The renderer is shared with the page builder
-`src/app/render/` is a **copy** of the page builder's read-only renderer: model, render node, actions, icons and the render CSS rules. That keeps a template looking the same in the builder's `/render` page and here.
+`src/app/render/` is a **copy** of the page builder's read-only renderer: model, render node, actions, icons, the short card and the render CSS rules. That keeps a template looking the same in the builder's `/render` page and here.
 After changing the renderer in `html-page-builder`, run:
 ```bash
 npm run sync-renderer      # copies from ../html-page-builder

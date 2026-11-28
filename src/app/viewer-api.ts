@@ -10,6 +10,8 @@ export interface ApprovalRequest {
   manager: { id: string; name: string };
   data: Record<string, any>; decision_comment: string; decided_at: string | null;
   created_at: string; updated_at: string; history: HistoryEvent[];
+  /** display-ready dates, e.g. '28 Nov 2026, 10:15' */
+  submitted_on?: string; decided_on?: string;
 }
 
 export interface PublishedTemplate {

@@ -6,3 +6,11 @@ approval-viewer .av-src { margin-left: auto; font-size: .8125rem; color: #666; }
 approval-viewer .render-page.av-page { max-width: none; padding: 0; }
 approval-viewer .av-actions { margin-top: 20px; padding-top: 16px; border-top: 1px solid #ddd; }
 approval-viewer .av-page, approval-viewer .av-std { overflow-x: auto; }
+/* card mode */
+approval-viewer .av-card { width: 100%; }
+approval-viewer .av-card-msg { padding: 16px; color: #666; border: 1px dashed #ccc; }
+approval-viewer .av-dcard { background: #fff; border: 1px solid #ccc; border-left: 6px solid #ff7900; padding: 12px 14px; }
+approval-viewer .av-dc-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 4px; }
+approval-viewer .av-dc-type { font-size: .8125rem; color: #666; }
+approval-viewer .av-dc-title { font-weight: 700; margin-bottom: 4px; }
+approval-viewer .av-dc-meta { font-size: .875rem; color: #555; }
