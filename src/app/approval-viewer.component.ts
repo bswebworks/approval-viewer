@@ -17,7 +17,7 @@ import { ApprovalRequest, PublishedTemplate, ViewerApi } from './viewer-api';
  *                    actor-id="M201" actor-name="Priya Sharma"></approval-viewer>
  *
  * - The request (GET /apps/{app}/requests/{ref}/) is the template's data: {{reference}}, {{employee.name}},
- *   {{data.from}}, a table repeating over {{history}} … (merged over the template's sample data, so extra
+ *   {{data.from}}, a table repeating over {{history}} … (merged over the template's static_data, so extra
  *   labels the designer added there still show).
  * - No published template for the type yet -> a standard view (details + approval history).
  * - actor-id = the request's manager and it is pending -> Approve / Reject bar (comment needed to reject);
@@ -162,8 +162,8 @@ export class ApprovalViewerComponent implements OnChanges, OnDestroy {
   comment = signal('');
   badge: Record<string, string> = { pending: 'text-bg-warning', approved: 'text-bg-success', rejected: 'text-bg-danger', cancelled: 'text-bg-secondary' };
 
-  /** the template's data = its sample data, overridden by the live request */
-  scope = computed<Record<string, any>>(() => ({ ...(this.tpl()?.sample_data ?? {}), ...(this.req() ?? {}) }));
+  /** the template's own values (static_data, e.g. labels) + the live request */
+  scope = computed<Record<string, any>>(() => ({ ...(this.tpl()?.static_data ?? {}), ...(this.req() ?? {}) }));
   nodes = computed(() => withRepeatIndex(expandRepeats((this.tpl()?.page ?? []) as BuilderElement[], this.scope())));
   private actionsOn = () => this.hideActions === null || this.hideActions === undefined || this.hideActions === false || this.hideActions === 'false';
   canDecide = computed(() => { const r = this.req(); return this.actionsOn() && !!r && r.status === 'pending' && !!this.actorId && r.manager.id === this.actorId; });

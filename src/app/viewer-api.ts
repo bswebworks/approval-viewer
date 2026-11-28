@@ -16,7 +16,8 @@ export interface ApprovalRequest {
 
 export interface PublishedTemplate {
   slug: string; name: string; application: string; request_type: string;
-  page: any[]; sample_data: Record<string, any> | null; card: any; published_at: string;
+  /** the template's own values (e.g. labels) - its request-shaped sample data stays in the editor */
+  page: any[]; static_data: Record<string, any> | null; card: any; published_at: string;
   theme?: { accent: string; icons: any | null } | null;
 }
 

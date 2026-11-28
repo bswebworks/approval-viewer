@@ -14,7 +14,7 @@ A micro-frontend: the **`<approval-viewer>` web component** (Angular 17 Element)
 1. It loads the request: `GET /api/apps/{app}/requests/{reference}/` (htmlBuilder-api, header `X-App-Key`).
 2. It loads the newest **published** template for the request's type: `GET /api/apps/{app}/templates/{type}/`.
    The template's page is rendered with **the request as its data**, so you can use `{{reference}}`, `{{title}}`, `{{employee.name}}`, `{{manager.name}}`, `{{data.from}}`, `{{status_label}}`, and a table whose row repeats over `history`.
-   The request is merged over the template's sample data, so extra values the designer added there (labels…) still show.
+   The request is merged over the template's `static_data`: the values the designer added to the template's data that a request doesn't have, such as `labels`. So texts kept in data still show. The request-shaped sample data the template is designed with stays in the editor; the API doesn't send it.
    Popups, toggles, tabs and accordions in the template work.
 3. **No template published yet?** It shows a standard view instead: the details and the approval history.
 4. **Actions:**
