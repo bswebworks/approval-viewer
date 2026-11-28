@@ -20,6 +20,13 @@ export interface PublishedTemplate {
   theme?: { accent: string; icons: any | null } | null;
 }
 
+/** GET /apps/{app}/templates/?version= - all published templates of the app (newest per type) */
+export interface TemplateBundle {
+  version: string; unchanged: boolean;
+  templates?: Record<string, PublishedTemplate>;
+  theme?: { accent: string; icons: any | null } | null;
+}
+
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
@@ -47,6 +54,11 @@ export class ViewerApi {
   }
 
   request(reference: string) { return this.call<ApprovalRequest>(`requests/${encodeURIComponent(reference)}/`); }
+
+  /** all published templates at once; pass the version you have to get just {unchanged: true} when nothing changed */
+  templates(version = '') {
+    return this.call<TemplateBundle>('templates/' + (version ? '?version=' + encodeURIComponent(version) : ''));
+  }
 
   /** the newest published template for the type - null when none is published yet */
   async template(type: string): Promise<PublishedTemplate | null> {

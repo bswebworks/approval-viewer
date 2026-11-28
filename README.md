@@ -39,10 +39,18 @@ A micro-frontend: the **`<approval-viewer>` web component** (Angular 17 Element)
 | `decided` `{request, action}` | after approve / reject / cancel |
 | `failed` `{message}` | the request could not be loaded |
 
+### Templates are loaded once, then only data
+The viewer doesn't fetch a template for every request. All published templates of the application are loaded **once**: `GET /api/apps/{app}/templates/` returns all request types plus the theme. Every viewer on the page shares them, both full views and cards.
+- **Freshness:** at most once a minute, a viewer asks "still version X?". When nothing was published since, the answer is a few bytes; otherwise the new layouts come back.
+- **Preload:** a host can load the templates up front, as the apps do for managers when they start:
+  ```js
+  window.approvalViewer.preload({ app: 'ams', apiBase: 'http://localhost:8000/api/', appKey: '…' })
+  ```
+- **Request data:** pass the request object as the `request` property when you already have it (e.g. from a list), and opening it costs **no** API call at all.
+
 ### Lists of short cards
 The apps' **Approvals** page shows the waiting requests as short cards on the left (`mode="card"`) and the selected one in full on the right.
 The card is the **Card** view of the same template in the editor, so designers control both the list and the detail.
-In card mode, the template lookup is shared by all cards of the same type for 30 seconds.
 
 ## Run it
 ```bash

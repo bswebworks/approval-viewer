@@ -3,10 +3,10 @@ import {
   Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, ViewEncapsulation, computed, inject, signal,
 } from '@angular/core';
 import { ActionRuntime } from './render/actions.service';
-import { setSharedIcons } from './render/icons';
 import { BuilderElement, collectCss, expandRepeats, withRepeatIndex } from './render/model';
 import { RenderNodeComponent } from './render/render-node.component';
 import { ShortCardComponent } from './render/short-card.component';
+import { templateStore } from './template-store';
 import { ApprovalRequest, PublishedTemplate, ViewerApi } from './viewer-api';
 
 /**
@@ -26,18 +26,11 @@ import { ApprovalRequest, PublishedTemplate, ViewerApi } from './viewer-api';
  *
  * mode="card": only the template's SHORT CARD for the request (or a default card when the type has no template /
  * no card) - for lists. Pass the request object as the `request` property to skip fetching it.
+ *
+ * Templates are NOT fetched per request: all published templates of the app are loaded once (shared by every
+ * viewer on the page, see template-store.ts) and re-checked at most once a minute with a tiny version check.
+ * Hosts can load them up front: window.approvalViewer.preload({ app, apiBase, appKey }).
  */
-/** card mode: one template lookup per application + type for 30 s, however many cards a list shows */
-const templateCache = new Map<string, { at: number; value: Promise<PublishedTemplate | null> }>();
-function cachedTemplate(api: ViewerApi, scope: string, type: string): Promise<PublishedTemplate | null> {
-  const key = scope + '|' + type, hit = templateCache.get(key);
-  if (hit && Date.now() - hit.at < 30_000) return hit.value;
-  const value = api.template(type);
-  value.catch(() => templateCache.delete(key));
-  templateCache.set(key, { at: Date.now(), value });
-  return value;
-}
-
 @Component({
   selector: 'av-approval-viewer',
   standalone: true,
@@ -201,11 +194,10 @@ export class ApprovalViewerComponent implements OnChanges, OnDestroy {
     }
     this.loading.set(true); this.error.set(''); this.actionError.set('');
     try {
-      const api = this.api();
-      const r = given ?? await api.request(this.reference);
-      // cards in a list share one template lookup per type; the full view always asks for the newest
-      const t = this.mode === 'card' ? await cachedTemplate(api, this.apiBase + '|' + this.app, r.request_type) : await api.template(r.request_type);
-      if (t?.theme) setSharedIcons(t.theme.icons ?? null);
+      const store = templateStore(this.apiBase, this.appKey, this.app);
+      // layouts: from the shared store (loaded once; at most one tiny version check a minute) - data: from the host or one call
+      const [r] = await Promise.all([given ? Promise.resolve(given) : this.api().request(this.reference), store.ensure()]);
+      const t = store.get(r.request_type);
       this.rt.scope = this.host.nativeElement;
       this.rt.root.set((t?.page ?? []) as BuilderElement[]); this.rt.reset();
       this.applyCss(t);
